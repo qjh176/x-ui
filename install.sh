@@ -80,6 +80,36 @@ install_base() {
     fi
 }
 
+# 安装完成后设置账户名、密码、端口
+config_after_install() {
+    local config_confirm config_account config_password config_port
+    echo -e "${yellow}出于安全考虑，安装/更新完成后需要强制修改端口与账户密码${plain}"
+    read -p "确认是否继续?[y/n]: " config_confirm
+    if [[ x"${config_confirm}" == x"y" || x"${config_confirm}" == x"Y" ]]; then
+        while [[ -z "${config_account}" ]]; do
+            read -p "请设置您的账户名: " config_account || return 1
+        done
+        echo -e "${yellow}您的账户名将设定为:${plain}${config_account}"
+        while [[ -z "${config_password}" ]]; do
+            read -r -p "请设置您的账户密码: " config_password || return 1
+        done
+        echo -e "${yellow}您的账户密码将设定为:${plain}${config_password}"
+        while true; do
+            read -p "请设置面板访问端口[1-65535]: " config_port || return 1
+            [[ "${config_port}" =~ ^[1-9][0-9]{0,4}$ && ${config_port} -le 65535 ]] && break
+            echo -e "${red}端口必须是 1-65535 的数字，请重新输入${plain}"
+        done
+        echo -e "${yellow}您的面板访问端口将设定为:${config_port}${plain}"
+        echo -e "${yellow}确认设定,设定中${plain}"
+        /usr/local/x-ui/x-ui setting -username "${config_account}" -password "${config_password}"
+        echo -e "${yellow}账户密码设定完成${plain}"
+        /usr/local/x-ui/x-ui setting -port "${config_port}"
+        echo -e "${yellow}面板端口设定完成${plain}"
+    else
+        echo -e "${red}已取消设置。更新安装会保留原有设置；全新安装则为默认端口 54321，用户名和密码均为 admin，请及时修改${plain}"
+    fi
+}
+
 # 固定安装的版本，不跟随上游最新版
 default_version="0.3.2"
 repo_raw="https://raw.githubusercontent.com/qjh176/x-ui/main"
@@ -123,21 +153,18 @@ install_x-ui() {
     tar zxvf x-ui-linux-${arch}.tar.gz
     rm x-ui-linux-${arch}.tar.gz -f
     cd x-ui
-    # 管理脚本里的更新地址改为本仓库，避免更新到上游新版
-    sed -i -e 's#raw.githubusercontent.com/vaxilu/x-ui/master/#raw.githubusercontent.com/qjh176/x-ui/main/#g' -e 's#github.com/vaxilu/x-ui/raw/master/#github.com/qjh176/x-ui/raw/main/#g' -e 's/强制重装当前最新版/强制重装 0.3.2 版/' x-ui.sh
     chmod +x x-ui bin/xray-linux-${arch} x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
-    cp -f x-ui.sh /usr/bin/x-ui
+    # 使用本仓库的管理脚本；下载失败则用包内自带的，并把更新地址改为本仓库
+    if ! wget --no-check-certificate -O /usr/bin/x-ui "${repo_raw}/x-ui.sh"; then
+        sed -e 's#vaxilu/x-ui/master/#qjh176/x-ui/main/#g' -e 's#vaxilu/x-ui/raw/master/#qjh176/x-ui/raw/main/#g' x-ui.sh > /usr/bin/x-ui
+    fi
+    chmod +x /usr/bin/x-ui
+    config_after_install
     systemctl daemon-reload
     systemctl enable x-ui
     systemctl start x-ui
     echo -e "${green}x-ui v${last_version}${plain} 安装完成，面板已启动，"
-    echo -e ""
-    echo -e "如果是全新安装，默认网页端口为 ${green}54321${plain}，用户名和密码默认都是 ${green}admin${plain}"
-    echo -e "请自行确保此端口没有被其他程序占用，${yellow}并且确保 54321 端口已放行${plain}"
-#    echo -e "若想将 54321 修改为其它端口，输入 x-ui 命令进行修改，同样也要确保你修改的端口也是放行的"
-    echo -e ""
-    echo -e "如果是更新面板，则按你之前的方式访问面板"
     echo -e ""
     echo -e "x-ui 管理脚本使用方法: "
     echo -e "----------------------------------------------"
