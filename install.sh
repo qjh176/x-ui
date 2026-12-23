@@ -75,36 +75,46 @@ install_base() {
     if [[ x"${release}" == x"centos" ]]; then
         yum install wget curl tar -y
     else
+        apt update
         apt install wget curl tar -y
     fi
 }
 
-install_x-ui() {
-    systemctl stop x-ui
-    cd /usr/local/
+# 固定安装的版本，不跟随上游最新版
+default_version="0.3.2"
+repo_raw="https://raw.githubusercontent.com/qjh176/x-ui/main"
+upstream="https://github.com/vaxilu/x-ui/releases/download"
 
-    if  [ $# == 0 ] ;then
-        last_version=$(curl -Ls "https://api.github.com/repos/sprov065/x-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-        if [[ ! -n "$last_version" ]]; then
-            echo -e "${red}检测 x-ui 版本失败，可能是超出 Github API 限制，请稍后再试，或手动指定 x-ui 版本安装${plain}"
-            exit 1
+download_x-ui() {
+    local file="/usr/local/x-ui-linux-${arch}.tar.gz"
+    local url
+    for url in "$@"; do
+        echo -e "下载：${url}"
+        rm -f "${file}"
+        if wget --no-check-certificate -O "${file}" "${url}" && tar tzf "${file}" >/dev/null 2>&1; then
+            return 0
         fi
-        echo -e "检测到 x-ui 最新版本：${last_version}，开始安装"
-        wget -N --no-check-certificate -O /usr/local/x-ui-linux-${arch}.tar.gz https://github.com/sprov065/x-ui/releases/download/${last_version}/x-ui-linux-${arch}.tar.gz
-        if [[ $? -ne 0 ]]; then
-            echo -e "${red}下载 x-ui 失败，请确保你的服务器能够下载 Github 的文件${plain}"
-            exit 1
-        fi
+        echo -e "${yellow}该地址下载失败${plain}"
+    done
+    rm -f "${file}"
+    return 1
+}
+
+install_x-ui() {
+    last_version=${1:-${default_version}}
+    echo -e "开始安装 x-ui v${last_version}"
+    if [[ "${last_version}" == "${default_version}" ]]; then
+        download_x-ui "${repo_raw}/release/${last_version}/x-ui-linux-${arch}.tar.gz" "${upstream}/${last_version}/x-ui-linux-${arch}.tar.gz"
     else
-        last_version=$1
-        url="https://github.com/sprov065/x-ui/releases/download/${last_version}/x-ui-linux-${arch}.tar.gz"
-        echo -e "开始安装 x-ui v$1"
-        wget -N --no-check-certificate -O /usr/local/x-ui-linux-${arch}.tar.gz ${url}
-        if [[ $? -ne 0 ]]; then
-            echo -e "${red}下载 x-ui v$1 失败，请确保此版本存在${plain}"
-            exit 1
-        fi
+        download_x-ui "${upstream}/${last_version}/x-ui-linux-${arch}.tar.gz"
     fi
+    if [[ $? -ne 0 ]]; then
+        echo -e "${red}下载 x-ui v${last_version} 失败，请确保此版本存在，且服务器能够下载 Github 的文件${plain}"
+        exit 1
+    fi
+
+    systemctl stop x-ui 2>/dev/null
+    cd /usr/local/
 
     if [[ -e /usr/local/x-ui/ ]]; then
         rm /usr/local/x-ui/ -rf
@@ -113,6 +123,8 @@ install_x-ui() {
     tar zxvf x-ui-linux-${arch}.tar.gz
     rm x-ui-linux-${arch}.tar.gz -f
     cd x-ui
+    # 管理脚本里的更新地址改为本仓库，避免更新到上游新版
+    sed -i -e 's#raw.githubusercontent.com/vaxilu/x-ui/master/#raw.githubusercontent.com/qjh176/x-ui/main/#g' -e 's#github.com/vaxilu/x-ui/raw/master/#github.com/qjh176/x-ui/raw/main/#g' -e 's/强制重装当前最新版/强制重装 0.3.2 版/' x-ui.sh
     chmod +x x-ui bin/xray-linux-${arch} x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
     cp -f x-ui.sh /usr/bin/x-ui
