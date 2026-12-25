@@ -29,23 +29,28 @@ else
     echo -e "${red}未检测到系统版本，请联系脚本作者！${plain}\n" && exit 1
 fi
 
-arch=$(arch)
+# 处理器架构；64 位内核配 32 位系统时按 32 位安装
+bits=$(getconf LONG_BIT 2>/dev/null)
+little_endian=$(printf 'I' | od -An -to2 | grep -q '000111' && echo 1)
+machine=$(uname -m)
+arch=""
+case "${machine}" in
+x86_64 | x64 | amd64) [[ ${bits} == 32 ]] && arch="386" || arch="amd64" ;;
+i386 | i486 | i586 | i686 | x86) arch="386" ;;
+aarch64 | arm64) [[ ${bits} == 32 ]] && arch="armv7" || arch="arm64" ;;
+armv8* | armv7* | armhf) arch="armv7" ;;
+armv6*) arch="armv6" ;;
+armv5*) arch="armv5" ;;
+s390x | riscv64 | ppc64le) arch="${machine}" ;;
+mips64 | mips64el) [[ ${little_endian} == 1 ]] && { [[ ${bits} == 32 ]] && arch="mipsle" || arch="mips64le"; } ;;
+mips | mipsel) [[ ${little_endian} == 1 ]] && arch="mipsle" ;;
+esac
 
-if [[ $arch == "x86_64" || $arch == "x64" || $arch == "amd64" ]]; then
-  arch="amd64"
-elif [[ $arch == "aarch64" || $arch == "arm64" ]]; then
-  arch="arm64"
-else
-  arch="amd64"
-  echo -e "${red}检测架构失败，使用默认架构: ${arch}${plain}"
+if [[ -z "${arch}" ]]; then
+    echo -e "${red}不支持的架构: ${machine}${plain}\n" && exit 1
 fi
 
 echo "架构: ${arch}"
-
-if [ $(getconf WORD_BIT) != '32' ] && [ $(getconf LONG_BIT) != '64' ] ; then
-    echo "本软件不支持 32 位系统(x86)，请使用 64 位系统(x86_64)，如果检测有误，请联系作者"
-    exit -1
-fi
 
 os_version=""
 
@@ -174,7 +179,7 @@ install_x-ui() {
     tar zxvf x-ui-linux-${arch}.tar.gz
     rm x-ui-linux-${arch}.tar.gz -f
     cd x-ui
-    chmod +x x-ui bin/xray-linux-${arch} x-ui.sh
+    chmod +x x-ui bin/xray-linux-* x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
     # 使用本仓库最新的管理脚本；下载失败则用安装包内自带的
     if ! download_file "/usr/bin/x-ui" "${repo_raw}/x-ui.sh" "${repo_api}/x-ui.sh"; then

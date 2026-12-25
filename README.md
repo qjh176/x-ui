@@ -16,6 +16,19 @@
 bash <(curl -Ls https://raw.githubusercontent.com/qjh176/x-ui/main/install.sh)
 ```
 
+安装脚本会自动识别架构，支持：
+
+| 安装包 | 适用机器 |
+| --- | --- |
+| amd64 | 64 位 Intel / AMD |
+| 386 | 32 位 Intel / AMD |
+| arm64 | 64 位 ARM |
+| armv7 / armv6 / armv5 | 32 位 ARM |
+| riscv64 | RISC-V 64 位 |
+| s390x | IBM Z |
+| ppc64le | IBM POWER（小端） |
+| mips64le / mipsle | MIPS（小端） |
+
 ## 手动安装&升级
 1. 首先从 https://github.com/qjh176/x-ui/releases/tag/0.3.2 下载压缩包，一般选择`amd64`架构
 2. 然后将这个压缩包上传到服务器的`/root/`目录下，并使用`root`用户登录服务器

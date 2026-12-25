@@ -197,6 +197,9 @@ func (s *ServerService) GetXrayVersions() ([]string, error) {
 	return versions, nil
 }
 
+// 32 位 ARM 的版本（5、6、7），编译时用 -ldflags "-X x-ui/web/service.goarm=5" 指定
+var goarm = "7"
+
 func (s *ServerService) downloadXRay(version string) (string, error) {
 	osName := runtime.GOOS
 	arch := runtime.GOARCH
@@ -211,6 +214,15 @@ func (s *ServerService) downloadXRay(version string) (string, error) {
 		arch = "64"
 	case "arm64":
 		arch = "arm64-v8a"
+	case "386":
+		arch = "32"
+	case "arm":
+		arch = "arm32-v" + goarm
+		if goarm == "7" {
+			arch += "a"
+		}
+	case "mipsle":
+		arch = "mips32le"
 	}
 
 	fileName := fmt.Sprintf("Xray-%s-%s.zip", osName, arch)
@@ -283,7 +295,11 @@ func (s *ServerService) UpdateXray(version string) error {
 		return err
 	}
 
-	err = copyZipFile("xray", xray.GetBinaryPath())
+	xrayName := "xray"
+	if runtime.GOARCH == "mipsle" {
+		xrayName = "xray_softfloat"
+	}
+	err = copyZipFile(xrayName, xray.GetBinaryPath())
 	if err != nil {
 		return err
 	}

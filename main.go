@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // 精简系统没有时区数据时也能启动
 	_ "unsafe"
 	"x-ui/config"
 	"x-ui/database"
