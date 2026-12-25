@@ -134,12 +134,18 @@ download_file() {
             if fetch "${url}" "${file}" && check_file "${file}"; then
                 return 0
             fi
-            echo -e "${yellow}第 ${try} 次下载失败，换下一个地址${plain}"
+            echo -e "${yellow}下载失败，继续重试${plain}"
+            sleep 1
         done
         [[ ${try} -lt 4 ]] && sleep $((try * 3))
     done
     rm -f "${file}"
     return 1
+}
+
+# github.com 和 api.github.com 不支持 IPv6，机器没有 IPv4 时跳过
+has_ipv4() {
+    ! command -v ip >/dev/null 2>&1 || ip -4 route get 1.1.1.1 >/dev/null 2>&1
 }
 
 fetch() {
@@ -162,11 +168,15 @@ install_x-ui() {
     last_version=${1:-${default_version}}
     echo -e "开始安装 x-ui v${last_version}"
     local package="x-ui-linux-${arch}.tar.gz"
-    if ! download_file "/usr/local/${package}" \
-        "${repo_pages}/release/${last_version}/${package}" \
-        "${repo_release}/${last_version}/${package}" \
-        "${repo_raw}/release/${last_version}/${package}" \
-        "${repo_api}/release/${last_version}/${package}"; then
+    local path="release/${last_version}/${package}" raw urls
+    raw="${repo_raw}/${path}"
+    if has_ipv4; then
+        urls=("${repo_release}/${last_version}/${package}" "${raw}" "${repo_api}/${path}" "${raw}")
+    else
+        urls=("${raw}" "${raw}" "${raw}" "${raw}" "${raw}" "${raw}")
+    fi
+    # 最后一个是备用下载站，前面全部失败才会用到
+    if ! download_file "/usr/local/${package}" "${urls[@]}" "${repo_pages}/${path}"; then
         echo -e "${red}下载 x-ui v${last_version} 失败，请确保 ${repo} 仓库的 Releases 里有此版本，且服务器能够下载 Github 的文件${plain}"
         exit 1
     fi
@@ -184,7 +194,7 @@ install_x-ui() {
     chmod +x x-ui bin/xray-linux-* x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
     # 使用本仓库最新的管理脚本；下载失败则用安装包内自带的
-    if ! download_file "/usr/bin/x-ui" "${repo_pages}/x-ui.sh" "${repo_raw}/x-ui.sh" "${repo_api}/x-ui.sh"; then
+    if ! download_file "/usr/bin/x-ui" "${repo_raw}/x-ui.sh" "${repo_raw}/x-ui.sh" "${repo_raw}/x-ui.sh" "${repo_raw}/x-ui.sh" "${repo_pages}/x-ui.sh"; then
         cp -f x-ui.sh /usr/bin/x-ui
     fi
     chmod +x /usr/bin/x-ui
