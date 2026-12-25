@@ -1,2 +1,2 @@
-ce907a33650b6a9a8bfa079db0ca04b666f67daa8e2ab837ed064479eebf1c4d  x-ui-linux-amd64.tar.gz
-92137e4726396dee57b30eb8c9caf6864bd4faa6ff35f41cb33421b9229e623e  x-ui-linux-arm64.tar.gz
+66b52e7ba1e0b00f2d303acf345d366de89ed7aaf9673f6faf5e5b6e1b148a96  x-ui-linux-amd64.tar.gz
+c7486b65adc879f23c239b5fc3ba15cdca11c774af13dac8aaee56b80204acbf  x-ui-linux-arm64.tar.gz

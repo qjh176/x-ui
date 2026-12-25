@@ -110,36 +110,45 @@ config_after_install() {
     fi
 }
 
-# 固定安装的版本，不跟随上游最新版
+# 固定安装的版本；所有文件只从本仓库下载
 default_version="0.3.2"
-repo_raw="https://raw.githubusercontent.com/qjh176/x-ui/main"
-upstream="https://github.com/vaxilu/x-ui/releases/download"
+repo="qjh176/x-ui"
+repo_urls=(
+    "https://raw.githubusercontent.com/${repo}/main"
+    "https://github.com/${repo}/raw/main"
+)
 
-download_x-ui() {
-    local file="/usr/local/x-ui-linux-${arch}.tar.gz"
-    local url
-    for url in "$@"; do
-        echo -e "下载：${url}"
-        rm -f "${file}"
-        if wget --no-check-certificate -O "${file}" "${url}" && tar tzf "${file}" >/dev/null 2>&1; then
-            return 0
-        fi
-        echo -e "${yellow}该地址下载失败${plain}"
+# 从本仓库下载文件，失败自动换地址重试：download_file 仓库内路径 保存位置
+download_file() {
+    local path="$1" file="$2" try base
+    for try in 1 2 3 4; do
+        for base in "${repo_urls[@]}"; do
+            echo -e "下载：${base}/${path}"
+            rm -f "${file}"
+            if wget --no-check-certificate -T 30 -t 1 -O "${file}" "${base}/${path}" && check_file "${file}"; then
+                return 0
+            fi
+            echo -e "${yellow}第 ${try} 次下载失败${plain}"
+        done
+        [[ ${try} -lt 4 ]] && sleep $((try * 3))
     done
     rm -f "${file}"
     return 1
 }
 
+# 检查下载的文件是否完整
+check_file() {
+    case "$1" in
+    *.tar.gz) tar tzf "$1" >/dev/null 2>&1 ;;
+    *) [[ -s "$1" ]] && bash -n "$1" 2>/dev/null ;;
+    esac
+}
+
 install_x-ui() {
     last_version=${1:-${default_version}}
     echo -e "开始安装 x-ui v${last_version}"
-    if [[ "${last_version}" == "${default_version}" ]]; then
-        download_x-ui "${repo_raw}/release/${last_version}/x-ui-linux-${arch}.tar.gz" "${upstream}/${last_version}/x-ui-linux-${arch}.tar.gz"
-    else
-        download_x-ui "${upstream}/${last_version}/x-ui-linux-${arch}.tar.gz"
-    fi
-    if [[ $? -ne 0 ]]; then
-        echo -e "${red}下载 x-ui v${last_version} 失败，请确保此版本存在，且服务器能够下载 Github 的文件${plain}"
+    if ! download_file "release/${last_version}/x-ui-linux-${arch}.tar.gz" "/usr/local/x-ui-linux-${arch}.tar.gz"; then
+        echo -e "${red}下载 x-ui v${last_version} 失败，请确保 ${repo} 仓库的 release 目录里有此版本，且服务器能够下载 Github 的文件${plain}"
         exit 1
     fi
 
@@ -155,9 +164,9 @@ install_x-ui() {
     cd x-ui
     chmod +x x-ui bin/xray-linux-${arch} x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
-    # 使用本仓库的管理脚本；下载失败则用包内自带的，并把更新地址改为本仓库
-    if ! wget --no-check-certificate -O /usr/bin/x-ui "${repo_raw}/x-ui.sh"; then
-        sed -e 's#vaxilu/x-ui/master/#qjh176/x-ui/main/#g' -e 's#vaxilu/x-ui/raw/master/#qjh176/x-ui/raw/main/#g' x-ui.sh > /usr/bin/x-ui
+    # 使用本仓库最新的管理脚本；下载失败则用安装包内自带的
+    if ! download_file "x-ui.sh" "/usr/bin/x-ui"; then
+        cp -f x-ui.sh /usr/bin/x-ui
     fi
     chmod +x /usr/bin/x-ui
     config_after_install
