@@ -91,6 +91,28 @@ func resetSetting() {
 	}
 }
 
+func showSetting() error {
+	err := database.InitDB(config.GetDBPath())
+	if err != nil {
+		return err
+	}
+	settingService := service.SettingService{}
+	port, err := settingService.GetPort()
+	if err != nil {
+		return err
+	}
+	userService := service.UserService{}
+	user, err := userService.GetFirstUser()
+	if err != nil {
+		return err
+	}
+	fmt.Println("当前面板设置：")
+	fmt.Println("用户名:", user.Username)
+	fmt.Println("密码:", user.Password)
+	fmt.Println("端口:", port)
+	return nil
+}
+
 func updateSetting(port int, username string, password string) {
 	err := database.InitDB(config.GetDBPath())
 	if err != nil {
@@ -139,7 +161,9 @@ func main() {
 	var username string
 	var password string
 	var reset bool
+	var show bool
 	settingCmd.BoolVar(&reset, "reset", false, "reset all setting")
+	settingCmd.BoolVar(&show, "show", false, "show current settings")
 	settingCmd.IntVar(&port, "port", 0, "set panel port")
 	settingCmd.StringVar(&username, "username", "", "set login username")
 	settingCmd.StringVar(&password, "password", "", "set login password")
@@ -184,7 +208,12 @@ func main() {
 			fmt.Println(err)
 			return
 		}
-		if reset {
+		if show {
+			if err := showSetting(); err != nil {
+				fmt.Println("show setting failed:", err)
+				os.Exit(1)
+			}
+		} else if reset {
 			resetSetting()
 		} else {
 			updateSetting(port, username, password)

@@ -2,7 +2,6 @@ package service
 
 import (
 	"archive/zip"
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/shirou/gopsutil/cpu"
@@ -13,6 +12,7 @@ import (
 	"github.com/shirou/gopsutil/net"
 	"io"
 	"io/fs"
+	stdnet "net"
 	"net/http"
 	"os"
 	"runtime"
@@ -170,23 +170,48 @@ func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	return status
 }
 
-func (s *ServerService) GetXrayVersions() ([]string, error) {
-	url := "https://api.github.com/repos/XTLS/Xray-core/releases"
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, err
-	}
+// 本仓库的 xray 备用下载地址，支持只有 IPv6 的机器；连不上 GitHub 时使用
+const xrayMirror = "https://qjh176.github.io/x-ui/xray"
 
-	defer resp.Body.Close()
-	buffer := bytes.NewBuffer(make([]byte, 8192))
-	buffer.Reset()
-	_, err = buffer.ReadFrom(resp.Body)
+var downloadClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&stdnet.Dialer{Timeout: 10 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 20 * time.Second,
+	},
+}
+
+// 依次尝试各个地址，返回第一个成功的响应
+func httpGetAny(urls ...string) (resp *http.Response, err error) {
+	for _, url := range urls {
+		resp, err = downloadClient.Get(url)
+		if err != nil {
+			logger.Warning("download failed:", err)
+			continue
+		}
+		if resp.StatusCode == http.StatusOK {
+			return resp, nil
+		}
+		resp.Body.Close()
+		err = fmt.Errorf("%s: %s", url, resp.Status)
+		logger.Warning("download failed:", err)
+	}
+	return nil, err
+}
+
+func (s *ServerService) GetXrayVersions() ([]string, error) {
+	resp, err := httpGetAny(
+		"https://api.github.com/repos/XTLS/Xray-core/releases",
+		fmt.Sprintf("%s/%s.json", xrayMirror, xrayAssetName()),
+	)
 	if err != nil {
 		return nil, err
 	}
+	defer resp.Body.Close()
 
 	releases := make([]Release, 0)
-	err = json.Unmarshal(buffer.Bytes(), &releases)
+	err = json.NewDecoder(resp.Body).Decode(&releases)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +225,8 @@ func (s *ServerService) GetXrayVersions() ([]string, error) {
 // 32 位 ARM 的版本（5、6、7），编译时用 -ldflags "-X x-ui/web/service.goarm=5" 指定
 var goarm = "7"
 
-func (s *ServerService) downloadXRay(version string) (string, error) {
+// xray 官方安装包的名称，不含 .zip
+func xrayAssetName() string {
 	osName := runtime.GOOS
 	arch := runtime.GOARCH
 
@@ -224,10 +250,15 @@ func (s *ServerService) downloadXRay(version string) (string, error) {
 	case "mipsle":
 		arch = "mips32le"
 	}
+	return fmt.Sprintf("Xray-%s-%s", osName, arch)
+}
 
-	fileName := fmt.Sprintf("Xray-%s-%s.zip", osName, arch)
-	url := fmt.Sprintf("https://github.com/XTLS/Xray-core/releases/download/%s/%s", version, fileName)
-	resp, err := http.Get(url)
+func (s *ServerService) downloadXRay(version string) (string, error) {
+	fileName := xrayAssetName() + ".zip"
+	resp, err := httpGetAny(
+		fmt.Sprintf("https://github.com/XTLS/Xray-core/releases/download/%s/%s", version, fileName),
+		fmt.Sprintf("%s/%s/%s", xrayMirror, version, fileName),
+	)
 	if err != nil {
 		return "", err
 	}

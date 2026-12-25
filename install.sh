@@ -163,8 +163,8 @@ install_x-ui() {
     echo -e "开始安装 x-ui v${last_version}"
     local package="x-ui-linux-${arch}.tar.gz"
     if ! download_file "/usr/local/${package}" \
-        "${repo_release}/${last_version}/${package}" \
         "${repo_pages}/release/${last_version}/${package}" \
+        "${repo_release}/${last_version}/${package}" \
         "${repo_raw}/release/${last_version}/${package}" \
         "${repo_api}/release/${last_version}/${package}"; then
         echo -e "${red}下载 x-ui v${last_version} 失败，请确保 ${repo} 仓库的 Releases 里有此版本，且服务器能够下载 Github 的文件${plain}"
@@ -184,7 +184,7 @@ install_x-ui() {
     chmod +x x-ui bin/xray-linux-* x-ui.sh
     cp -f x-ui.service /etc/systemd/system/
     # 使用本仓库最新的管理脚本；下载失败则用安装包内自带的
-    if ! download_file "/usr/bin/x-ui" "${repo_raw}/x-ui.sh" "${repo_pages}/x-ui.sh" "${repo_api}/x-ui.sh"; then
+    if ! download_file "/usr/bin/x-ui" "${repo_pages}/x-ui.sh" "${repo_raw}/x-ui.sh" "${repo_api}/x-ui.sh"; then
         cp -f x-ui.sh /usr/bin/x-ui
     fi
     chmod +x /usr/bin/x-ui
