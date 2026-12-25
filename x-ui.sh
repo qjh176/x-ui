@@ -93,8 +93,20 @@ before_show_menu() {
     show_menu
 }
 
+# 运行本仓库的安装脚本；两个地址都支持只有 IPv6 的机器
+run_install() {
+    local script
+    script=$(curl -fLs --retry 8 https://raw.githubusercontent.com/qjh176/x-ui/main/install.sh) ||
+        script=$(curl -fLs --retry 8 https://qjh176.github.io/x-ui/install.sh)
+    if [[ -z "${script}" ]]; then
+        LOGE "下载安装脚本失败，请检查本机能否连接 Github"
+        return 1
+    fi
+    bash -c "${script}"
+}
+
 install() {
-    bash <(curl -Ls https://raw.githubusercontent.com/qjh176/x-ui/main/install.sh)
+    run_install
     if [[ $? == 0 ]]; then
         if [[ $# == 0 ]]; then
             start
@@ -113,7 +125,7 @@ update() {
         fi
         return 0
     fi
-    bash <(curl -Ls https://raw.githubusercontent.com/qjh176/x-ui/main/install.sh)
+    run_install
     if [[ $? == 0 ]]; then
         LOGI "更新完成，已自动重启面板 "
         exit 0
@@ -302,7 +314,7 @@ install_bbr() {
 }
 
 update_shell() {
-    wget -O /usr/bin/x-ui -N --no-check-certificate https://github.com/qjh176/x-ui/raw/main/x-ui.sh
+    wget -O /usr/bin/x-ui -N --no-check-certificate https://raw.githubusercontent.com/qjh176/x-ui/main/x-ui.sh
     if [[ $? != 0 ]]; then
         echo ""
         LOGE "下载脚本失败，请检查本机能否连接 Github"

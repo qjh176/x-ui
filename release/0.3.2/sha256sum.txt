@@ -1,2 +1,11 @@
-66b52e7ba1e0b00f2d303acf345d366de89ed7aaf9673f6faf5e5b6e1b148a96  x-ui-linux-amd64.tar.gz
-c7486b65adc879f23c239b5fc3ba15cdca11c774af13dac8aaee56b80204acbf  x-ui-linux-arm64.tar.gz
+c01937ebabf3f6e337c1b0eee41339f05db9fe2c86fdd4ef14e6932cf7787da0  x-ui-linux-386.tar.gz
+bb7d273760b0c343b3cf37730a7b469c62e564597bfac5f5fcb5638c07506d8e  x-ui-linux-amd64.tar.gz
+20a3785b427f9428043495d4ebb9778fc426a0e499b2301546882aa1d5085a3a  x-ui-linux-arm64.tar.gz
+e5530cfe59e4a87270bb71779c1c3f1eaf35157bbd7a1aa11b7b188886459601  x-ui-linux-armv5.tar.gz
+cfaa987c714516a2cad54b8f5fc22bb5e840d65843598852affbf1cfd75be4d5  x-ui-linux-armv6.tar.gz
+4dce2a78461bfcd3ee512ba0abd17f0ea21548c46ffc893d2882677d799e3a01  x-ui-linux-armv7.tar.gz
+b6c11d56ace176824e6de5b92f9268f651076d7179d6c8dc71a7bd10821bfecf  x-ui-linux-mips64le.tar.gz
+cbf0a4e77d3261530a20ea3ccee0c69605781d3484c2fee28c5bbd7ecd9d9366  x-ui-linux-mipsle.tar.gz
+99c72b85fe8afd549c73fbe1ac25ecac1fe8b6dab5e63d9d2f79ed1631555397  x-ui-linux-ppc64le.tar.gz
+d62e0e4b51e7763963987770476f9f4e972671b74dd49673c673f0b9aaacf6df  x-ui-linux-riscv64.tar.gz
+ec3b5b0c7b7b454e7fc3c418195b4bd8c25017b81907d7a5ba2b8be3d18a847a  x-ui-linux-s390x.tar.gz
